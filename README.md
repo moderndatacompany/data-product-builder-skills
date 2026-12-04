@@ -136,7 +136,7 @@ Reads an existing `vulcan review` report (it never generates one — that's your
 ## Requirements
 
 - Node.js ≥ 16 — to run this installer
-- Python 3.10 or 3.11 — to run Vulcan itself (the bundled wheel requires `>=3.10, <3.12`).
+- Python 3.10 through 3.14.10 — to run Vulcan itself (the bundled wheel requires `>=3.10,<=3.14.10`). Spark local development needs Python 3.13.
   The build skill creates a dedicated `.venv` for Vulcan using one of these.
 - Data Product MCP connected in Cursor (for the design skill)
 - Vulcan CLI (`pip install vulcan-data-tool`) for the build skill
@@ -250,6 +250,15 @@ npm view dataproduct-builder-skills version
 
 # test the published package end-to-end
 npx dataproduct-builder-skills@latest
+```
+
+### 6. GitHub release
+
+Cut one release a month, after the version in `package.json` and `python/pyproject.toml` already match, that commit is tagged `vX.Y.Z` on `origin/main`, and npm plus PyPI already show that version. This does not bump a version or publish a package.
+
+```bash
+make release-check   # shows which check fails, creates nothing
+make release         # creates the GitHub release for that tag
 ```
 
 ---

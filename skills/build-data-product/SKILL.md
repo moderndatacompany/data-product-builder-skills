@@ -86,15 +86,32 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
    2. Find the wheel file: look for `dpbs-docs/vulcan-*.whl` (glob — pick the first match). Use the path only. Do not open or unzip the `.whl`.
       - If **no match** → tell the user: "The Vulcan wheel is not found under `dpbs-docs/`. Please run `npx builder-skills` first to install it, then let me know." **STOP** until confirmed.
       - If **found** → let `WHEEL=$(ls dpbs-docs/vulcan-*.whl | head -1)` and proceed.
-   3. Create the `.venv` — run this unconditionally (it is a no-op if `.venv` already exists):
-      - First find a compatible interpreter (Vulcan requires `>=3.10, <3.12` — either 3.10 or 3.11 works):
+   3. Determine the engine before creating the venv. Spark picks the interpreter, so this comes first.
+      - Check `data-product-plan.md` Section 2 for the engine (`postgres`, `snowflake`, `databricks`, `spark`, `trino`, `mssql`, `fabric`, `athena`, `redshift`).
+      - If not found in the spec, ask the user: "Which engine are you using? (postgres / snowflake / databricks / spark / trino / mssql / fabric / athena / redshift)"
+      - Store it as `ENGINE`. Do not offer `bigquery` or `duckdb` — they are not in the bundled engine guide.
+   4. Create the `.venv` with an interpreter inside the supported range. `python -m venv .venv` does not change the interpreter of a venv that already exists, so check before creating.
+      - Vulcan requires Python **3.10.0 through 3.14.10** (`>=3.10,<=3.14.10`). That includes 3.10, 3.11, 3.12, 3.13, and 3.14.0–3.14.10. Python 3.9 and earlier, and anything later than 3.14.10, are not supported. DataOS runs deployed products on Python 3.14.
+      - **Spark is the exception.** Local Spark needs Python **3.13** in this venv, the same minor version as the Spark workers. Any other version fails with `PYTHON_VERSION_MISMATCH`. A 3.10, 3.11, 3.12, or 3.14 venv is valid for every other engine and invalid for Spark.
+      - If `.venv/bin/python` already exists, read its version and reuse it only when it qualifies. Spark qualifies only on 3.13.x. Every other engine qualifies on 3.10.0 through 3.14.10:
         ```bash
-        python3.10 --version || python3.11 --version
+        .venv/bin/python -c 'import sys; print(sys.version_info[:3])'
         ```
-        Use whichever one succeeds as `PY` for the rest of this step; if both are present, prefer `python3.10`.
-        If **neither** is found, tell the user: "Vulcan needs Python 3.10 or 3.11, and neither was found. Please install one (`brew install python@3.11` on macOS) and try again." **STOP** until confirmed.
-        Do **not** use the system default `python3` — it is very often 3.12+, which Vulcan does not support.
-      - Then create the venv using that interpreter explicitly:
+        If that version does not qualify, stop and tell the user the version you just printed. Say that this engine cannot use it, that `python -m venv` will not switch an existing `.venv`, and that they should delete `.venv` and tell you when to recreate it. **STOP** until they confirm. Do not delete `.venv` yourself. If it does qualify, keep that `.venv` and skip creating another one.
+      - If no qualifying `.venv` exists, pick `PY`. For Spark, `PY` is `python3.13` only. If `python3.13` is missing or is not 3.13, stop and tell the user: "Spark local development needs Python 3.13. Install it and try again." **STOP** until confirmed.
+      - For every other engine, pick the first interpreter whose version is in range. Try `python3`, then `python3.14`, `python3.13`, `python3.12`, `python3.11`, `python3.10`:
+        ```bash
+        PY=""
+        for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+          if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if (3, 10, 0) <= sys.version_info[:3] <= (3, 14, 10) else 1)'; then
+            PY="$candidate"
+            break
+          fi
+        done
+        printf '%s\n' "$PY"
+        ```
+        If `PY` is empty, tell the user: "Vulcan needs Python 3.10 through 3.14.10, and none was found. Please install one and try again." **STOP** until confirmed.
+      - Only when you did not reuse an existing `.venv`, create it with that interpreter:
         ```bash
         "${PY}" -m venv .venv
         ```
@@ -102,16 +119,17 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
         ```bash
         ls .venv/bin/pip
         ```
-        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 or 3.11 is installed and try again."
-   4. Determine the engine extra:
-      - Check `data-product-plan.md` Section 2 for the engine (e.g. `postgres`, `snowflake`, `databricks`, `spark`, `trino`).
-      - If not found in the spec, ask the user: "Which engine are you using? (postgres / snowflake / databricks / spark / trino)"
-      - Store it as `ENGINE`.
-   5. Install the wheel with the engine extra into the venv:
-      ```bash
-      .venv/bin/pip install "${WHEEL}[${ENGINE}]"
-      ```
-      For example, for Postgres: `.venv/bin/pip install "${WHEEL}[postgres]"`
+        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 through 3.14.10 is installed (Python 3.13 for Spark) and try again."
+   5. Install the wheel with the engine extra into the venv. Quote the path so the shell does not eat the brackets.
+      - Spark also installs the `postgres` extra and needs the legacy resolver (pip otherwise hits `ResolutionTooDeep`):
+        ```bash
+        .venv/bin/pip install --use-deprecated=legacy-resolver "${WHEEL}[spark,postgres]"
+        ```
+      - Every other engine:
+        ```bash
+        .venv/bin/pip install "${WHEEL}[${ENGINE}]"
+        ```
+        For example, for Postgres: `.venv/bin/pip install "${WHEEL}[postgres]"`
    6. Verify: `.venv/bin/vulcan --version`. If it prints a version, use `.venv/bin/vulcan` for all subsequent commands in this session.
    7. If the install or verification still fails, **HARD STOP**:
       > "Vulcan CLI installation failed. Please check the error above, review `dpbs-docs/vulcan-docs/ldk.md` for prerequisites, and let me know when it's resolved."
@@ -126,9 +144,9 @@ Once the working invocation is determined, use it consistently throughout the se
 Check if the project directory contains `config.yaml`, `models/`, `models/semantics/`, `dq/`, `tests/`, `audits/`, and `usage.yaml`.
 
 - If **missing** → initialize the project using `vulcan init <engine_name>`:
-  1. **Identify the engine**: Check the design spec or `data-product-plan.md` for the target warehouse/engine (e.g., `postgres`, `snowflake`, `bigquery`, `duckdb`).
+  1. **Identify the engine**: Check the design spec or `data-product-plan.md` for the target warehouse/engine (`postgres`, `snowflake`, `databricks`, `spark`, `trino`, `mssql`, `fabric`, `athena`, `redshift`).
   2. **If the engine is NOT found** in the spec → **STOP and ask the user**:
-     > "Which database engine are you using? (e.g., postgres, snowflake, bigquery, duckdb)"
+     > "Which database engine are you using? (postgres, snowflake, databricks, spark, trino, mssql, fabric, athena, or redshift)"
      > Do NOT proceed until the user provides the engine name.
   3. **Once the engine is known** → run:
      ```
@@ -150,6 +168,7 @@ Check if the project directory contains `config.yaml`, `models/`, `models/semant
   ```yaml
   ignore_patterns:
     - "dpbs-docs/**"
+    - "*-deploy.yaml"
   ```
 
   Do this immediately after init, before running any `vulcan plan` or generating any project files. If this step is skipped, every subsequent plan will fail with confusing errors from the docs files.
@@ -433,7 +452,7 @@ Follow `generation_order`, grouped by component type. After each group, run `vul
 | C       | Semantic Layer          | `models/semantics/` | `dimensions:` is a plain list (no includes/excludes); every column a measure `expression` references must be in `dimensions:`; measure names must differ from columns and never be `count`; `format:` is dimension-only (never on measures); ai_context only allows instructions/synonyms/caveats/examples (examples = `{description, format, query}` objects); typed dimensions use `behavior.type: identifier | categorical`; measures use `behavior.type: simple | flow | stock | ratio` (`stock` needs time_dimension + period_treatment + period_grain) |
 | C.5     | Metrics                 | `models/metrics/`   | Must reference measure names that exist in models/semantics/\*.yml; kind: metric required                                                                                                                                                                                                                                                                                                                       |
 | **2.5** | **Metadata enrichment** | _(all files)_       | Enrich the written files yourself from the spec + docs — see Step 2.5 below                                                                                                                                                                                                                                                                                                                                     |
-| D       | Data Quality & Audits   | `dq/`, `audits/`    | Must use kind: dq format with depends_on and rules: block — not Soda-style                                                                                                                                                                                                                                                                                                                                      |
+| D       | Data Quality & Audits   | `dq/`, `audits/`    | Must use kind: dq with depends_on and an expectations: list — not a rules: list, and not Soda-style checks:                                                                                                                                                                                                                                                                                                    |
 | E       | Tests                   | `tests/`            | `outputs` must use `query:` with nested `rows:` (no inline SQL string); INCREMENTAL models need `vars: {execution_time: <date>}` within the mock data range; mock the staging model (direct dep), not raw seeds                                                                                                                                                                                                 |
 
 **Before generating Seed Models (Group A)**: Check the `model_kinds` list in `data-product-plan.md` for any entity marked `SEED`. If none exist, skip Group A entirely and delete the empty `seeds/` directory — it's just an unused stub from `vulcan init --template empty`. If SEED entities do exist, read the actual CSV files in `seeds/` to verify column names and types. The CSV headers are the source of truth — do NOT assume columns from the design spec alone. If the user has real source tables (not CSVs), use EXTERNAL models instead of SEEDs: run `vulcan create_external_models` to generate `inputs.yaml` at the project root (the current filename — `external_models.yaml`/`schema.yaml` are deprecated and log a warning). After Group A, if `seeds/` ended up empty (e.g. all planned seeds turned into EXTERNAL models instead), delete the directory rather than leaving it empty.
@@ -515,8 +534,12 @@ guess — tell the user "Metadata enrichment is low-confidence for [file/field];
 **Group D: Data Quality & Audits** — use Section 15 of `data-product-plan.md`:
 
 1. Write the Data Quality Rules from Section 15 directly to `dq/{model_name}.yml`.
-   The file must use `kind: dq` format with `depends_on` and a `rules:` block.
-   If you identified additional checks during Step 2.5, merge those rules in as well —
+   The file must use `kind: dq` with `depends_on` and an `expectations:` list.
+   Do not write a `rules:` list. `rules:` still loads until December 2026, but a file uses one of the two lists, not both, and new files use `expectations:`.
+   Read `dpbs-docs/vulcan-docs/quality/data-quality.md` for the expectation name and arguments before writing the file.
+   If a check should judge the same interval as the current model run, put `${start_ts}` and `${end_ts}` in that expectation's SQL. Model SQL uses `@start_ts` and `@end_ts` instead. Do not put either variable under `profiles:` — profile entries are static column names.
+   If Section 15 still shows a `rules:` block, translate it to `expectations:` while writing the file.
+   If you identified additional checks during Step 2.5, merge those expectations in as well —
    they supplement, not replace, the Section 15 YAML.
 2. For each Custom Audit File in Section 15: write its SQL to `audits/{path}`. Each file MUST start with an `AUDIT (name assert_<name>);` header, followed by `SELECT * FROM @this_model WHERE <failing_condition>;` (a bare SELECT with no AUDIT header fails with "Incomplete audit definition"). Attach the audit to its model via `assertions (assert_<name>)`.
 3. The `MODEL()` assertions block should already contain the audit assertions from Group B.
@@ -628,38 +651,56 @@ vulcan plan prod \
 
 Use the backfill start date from Section 10 of `data-product-plan.md` (Q9). For "full history", use the earliest date in the source data.
 
-**DataOS deployment (scheduled production runs)**: After the local prod plan succeeds, generate the deployment manifest so the user can register the data product as a DataOS Vulcan resource for scheduled runs. Deploying to DataOS involves several setup steps outside of the Vulcan CLI — refer the user to the deployment guide: [Vulcan Deployment Guide](https://v2.dataos.info/references/resources/vulcan/deployment). Do NOT fetch or open this URL — present it as a clickable link only.
+**DataOS deployment (scheduled production runs)**: After the local prod plan succeeds, prepare deployment from `config.yaml`. Read `dpbs-docs/vulcan-docs/deployment.md` before writing the block. You may also give the user this link, without fetching it: [Vulcan Deployment Guide](https://v2.dataos.info/references/resources/vulcan/deployment). Git is required only for this deploy step, not for local plan or test. Do not invoke a DataOS-CTL MCP server/tool even if one is connected — treat it as unavailable, and do not run `dataos-ctl` yourself.
 
-1. **Generate the deployment manifest**:
+1. **Write `deployment:` in `config.yaml`.** `vulcan create_deploy_yaml` renders the manifest from this block. Do not hand-edit the generated YAML and do not fill `<placeholder>` values in it. `name`, `description`, and `tags` come from the top of `config.yaml` (`name:` is already kebab-case). `engine` is derived from the default gateway; set `deployment.engine` only when that connection `type` is `depot`. `depots` is derived from a depot-typed gateway and may be overridden. `workflow.schedule.crons` is the union of model crons — do not type a cron into the manifest. Only these four keys are required:
+
+   ```yaml
+   deployment:
+     repo:
+       url: git@bitbucket.org:org/repo.git
+       base_dir: repo/vulcan-project
+     compute: general-purpose-shared
+     run_as_user: svc-user
+   ```
+
+   Ask the user for `repo.url`, `repo.base_dir`, `compute`, and `run_as_user` when the spec does not already have them. `repo.sync_flags` defaults to `--ref=main` and `--submodules=off`. Add `repo.secret_id: <tenant>:<git-sync-secret>` only when the Git repo is private. A public repo omits `secret_id`. Use plural `resources` / `requests` / `limits` if you set pod sizes. `spark_conf` is valid only when the resolved engine is `spark`; a `trino:` block is valid only for `trino`.
+
+2. **Credential files stay out of the project.** A private key or certificate is projected from a DataOS Secret on every engine, Spark included. Put it under `deployment.use`, not in the repo:
+
+   ```yaml
+   deployment:
+     use:
+       secrets:
+         - id: "<tenant>:<secret-name>"
+           context_alias: appsecret
+       files:
+         - name: ca.crt
+           directory: /etc/vulcan/certs
+           secret: appsecret
+           secret_key: CA_CERT
+   ```
+
+   For Spark, point `deployment.spark_conf` at that mounted path. Do not also copy the key into the project.
+
+3. **Render the manifest for review**, after `*-deploy.yaml` is in `ignore_patterns`:
 
    ```
-   vulcan create_deploy_yaml
+   vulcan create_deploy_yaml --overwrite
    ```
 
-   This creates `domain-resource.yaml` in the project root.
+   This writes `<project_name>-deploy.yaml`. Show that file to the user. Do not apply it.
 
-2. **Fill in the placeholders** — open `domain-resource.yaml` and populate:
-   - `name` — data product name; MUST be kebab-case: lowercase, start with a letter, end with a letter/digit, only letters/digits/`-`, ≤60 chars (regex `^[a-z]([-a-z0-9]*[a-z0-9])?$`). Underscores are REJECTED. Must match `config.yaml` `name:`
-   - `spec.runAsUser` — DataOS username
-   - `spec.engine` — engine from the spec (e.g. `snowflake`, `postgres`)
-   - `spec.repo.url` — git repository URL
-   - `spec.repo.syncFlags` — `--ref=<branch>` (e.g. `--ref=main`)
-   - `spec.repo.baseDir` — path to the project folder within the repo
-   - `spec.repo.secret` — DataOS git credentials secret (e.g. `engineering:git-sync`)
-   - `spec.depots` — DataOS depot reference (e.g. `dataos://snowflakevulcan2?purpose=rw`)
-   - `spec.workflow.schedule.crons` — cron expression matching the freshness cadence from Section 10 of the spec (e.g. `'0 6 * * *'` for daily at 6am)
-   - `spec.workflow.schedule.timezone` — timezone (e.g. `US/Pacific`)
-   - `spec.workflow.schedule.endOn` — schedule end date (e.g. `2027-01-01T00:00:00-00:00`)
-   - `spec.api.replicas` — number of API replicas (default `1`)
-
-   Present the filled-in `domain-resource.yaml` to the user for review. Do NOT apply it — hand it off to the user to apply via `dataos-ctl apply -f domain-resource.yaml`. Do not invoke a DataOS-CTL MCP server/tool even if one is connected in this session — treat it as unavailable.
-
-> **You're almost there — one manual step remaining.**
-> The agent has generated and pre-filled `domain-resource.yaml` above. Review the placeholders, then deploy it yourself:
+> **You're almost there — deploy is yours to run.**
+> `deployment:` in `config.yaml` is filled and `<project_name>-deploy.yaml` is rendered. Lint it, then apply it:
 > ```
-> dataos-ctl apply -f domain-resource.yaml
+> vulcan create_deploy_yaml -o - | dataos-ctl resource apply --in -l
+> vulcan create_deploy_yaml -o - | dataos-ctl resource apply --in
 > ```
-> Once applied, DataOS will pick up your data product and run it on the schedule defined in the manifest.
+> If the manifest contains Poros templates (`deployment.use` file projections), apply the written file with `--disable-interpolation` instead:
+> ```
+> dataos-ctl resource apply -f <project_name>-deploy.yaml --disable-interpolation
+> ```
 
 **Completion**: Summarize what was built (model name, entities, measures, dimensions), list files and locations, suggest next steps (more models, quality checks, BI tools).
 
@@ -799,7 +840,8 @@ These are exact, current-version rules; they override anything you remember abou
   DOC/CLI SKEW: older references describe joins as a free-text `expression: "{a.col} = {b.col}"` string. Both forms may be version-dependent — if the installed CLI rejects one, switch to the other rather than treating either as definitively wrong; the structured `on:` form above is the one verified against a real successful plan.
 - Reciprocal join pairs (model A joins to B, and B also joins to A) can confuse BI tools that expect one canonical path — if both directions are declared, check whether the installed CLI/BI layer needs a `skip_for_bi: true` marker on one edge before treating a reciprocal pair as safe.
 - Metrics (`models/metrics/*.yml`, `kind: metric`): `name`, `measure: <sem>.<measure>`, `ts: <sem>.<time_col>`, `granularity`, optional `dimensions`. `measure` and `ts` must differ. Do NOT mix metrics into a semantic file. Legacy keys `time` (→ `ts`) and `slices` (→ `dimensions`) are rejected.
-- DQ (`dq/*.yml`, `kind: dq`, NOT Soda-style `checks:`): `depends_on` + a `rules:` list; each rule is `- <expr>:` with an optional metadata block (`name`, `dimension`, `description`, `filter`, `warn`, `fail`, `severity`). Vulcan's 8 DQ dimensions (ODPS v3.1) are the ONLY valid `dimension:` values: completeness, validity, accuracy, consistency, uniqueness, timeliness, conformity, coverage. `integrity` is NOT one of them — for referential/FK checks use `validity` or `consistency`.
+- DQ (`dq/*.yml`, `kind: dq`, NOT Soda-style `checks:` and NOT a `rules:` list): `name`, `depends_on`, and an `expectations:` list. Each item is `- expectation: <name>` plus that expectation's arguments, and a `meta:` block (`name`, `dimension`, `description`). A custom row check uses `expectation: unexpected_rows_expectation` and `unexpected_rows_query:`. `rules:` still loads until December 2026 and must not be mixed into the same file; new files use `expectations:` only. Vulcan's 8 DQ dimensions (ODPS v3.1) are the ONLY valid `meta.dimension` values: completeness, validity, accuracy, consistency, uniqueness, timeliness, conformity, coverage. `integrity` is NOT one of them — for referential/FK checks use `validity` or `consistency`. A check scoped to the current run puts `${start_ts}` and `${end_ts}` in the expectation SQL (model SQL uses `@start_ts` / `@end_ts`). `profiles:` entries are static column names, with no variables and no SQL filter.
+- SQL Server: every `VARCHAR` has a length, such as `VARCHAR(255)`. A `VARCHAR` with no length, declared in `columns (...)` or inferred from `CAST(x AS VARCHAR)`, `CONCAT(...)`, or a string literal, is created as `VARCHAR(1)`. Cast the whole output expression with a length. A length on only a nested cast is not enough.
 - Tests (`tests/*.yml`): each file is a MAPPING keyed by a unique test NAME — the top level is `test_<name>:` with `model:`/`inputs:`/`outputs:` NESTED under it. A top-level `model:` as the first key is rejected (Vulcan expects a dict of named tests, not a string). `inputs` mock the DIRECT dependency (the staging/silver model, not raw seeds) via `<model>.rows:`; `outputs.query.rows:` is a list of row dicts, NOT an inline SQL string (CTE expectations go under `outputs.ctes.<name>.rows`). NO `description` field anywhere. INCREMENTAL_BY_TIME_RANGE models need `vars: {execution_time: <date-inside-mock-range>}`. Use `partial: true` to assert a subset of columns.
 - Models: for ratio/division columns in Postgres, cast to NUMERIC before dividing (`ROUND(expr::NUMERIC, 4)`) for test reproducibility.
 - Project name: the `config.yaml` `name:` (the catalog prefix, also the value `vulcan create_deploy_yaml` validates) MUST be kebab-case — lowercase, start with a letter, end with a letter/digit, only letters/digits/`-`, ≤60 chars (regex `^[a-z]([-a-z0-9]*[a-z0-9])?$`); underscores are rejected. Set it correctly at init to avoid a later rename (see the state-DB note below).

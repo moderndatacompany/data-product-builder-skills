@@ -171,7 +171,7 @@ _Persona: analyst / data-aware user. Most of this batch is the assistant doing t
 | #   | Question                                                                                                     | Fills Section   |
 | --- | ------------------------------------------------------------------------------------------------------------ | --------------- |
 | 5a  | Where is your data located at? (e.g., `snowflake`, `postgres`, `databricks`, `lakehouse`)                    | 2. Data Sources |
-| 5b  | Which engine does this data product use? (e.g., `snowflake`, `postgres`, `redshift`, `databricks`, `duckdb`) | Engine          |
+| 5b  | Which engine does this data product use? (`postgres`, `snowflake`, `databricks`, `spark`, `trino`, `mssql`, `fabric`, `athena`, or `redshift`) | Engine          |
 
 Do NOT proceed past Q5 without a confirmed data source (Q5a) and engine (Q5b). Once Q5b is confirmed, store it as `<ENGINE>`. For ALL example lookups in this session, only read from `dpbs-docs/vulcan-examples/<ENGINE>/` — never from any other engine subfolder.
 
@@ -480,7 +480,7 @@ Work from the spec columns, grain, and measures to propose:
 
 - **Audit assertions** (blocking) — e.g. `not_null` on grain keys, `unique_combination_of_columns` on the grain, `accepted_range` on rates/ratios.
 - **Custom audit files** — cross-model validations that don't fit a single `MODEL()` assertion.
-- **Checks** (non-blocking monitoring) — a `kind: dq` rules block, one dimension per rule from Vulcan's 8 DQ dimensions (completeness, validity, accuracy, consistency, uniqueness, timeliness, conformity, coverage — `integrity` is NOT valid; use validity/consistency for referential checks).
+- **Checks** (non-blocking monitoring) — a `kind: dq` file with an `expectations:` list, one `meta.dimension` per expectation from Vulcan's 8 DQ dimensions (completeness, validity, accuracy, consistency, uniqueness, timeliness, conformity, coverage — `integrity` is NOT valid; use validity/consistency for referential checks). Do not write a `rules:` list. A check that should follow the model's processing window uses `${start_ts}` and `${end_ts}` in the expectation SQL.
 - **SLOs** — freshness/quality targets tied to Section 10.
 - **Coverage gaps** — anything you could not cover, and why.
 
@@ -511,7 +511,7 @@ Do these quality rules look right? Any to add, remove, or adjust before I lock t
 **Wait for the user's response.** If they approve (or say "looks good" / provide no objection), proceed.
 If they request changes, incorporate their feedback and re-present before writing.
 
-**Only after confirmation**: populate **Section 15: Quality Rules (Recommended)** in `data-product-plan.md` using the Section 15 template from the artifact. Map your derived rules (audit assertions, custom audits, data quality rules, SLOs, coverage gaps) into the corresponding subsections. The data quality rules must be written as a `kind: dq` YAML block under the "Data Quality Rules" subsection.
+**Only after confirmation**: populate **Section 15: Quality Rules (Recommended)** in `data-product-plan.md` using the Section 15 template from the artifact. Map your derived rules (audit assertions, custom audits, data quality rules, SLOs, coverage gaps) into the corresponding subsections. The data quality rules must be written as a `kind: dq` YAML block with an `expectations:` list under the "Data Quality Rules" subsection.
 
 ---
 
@@ -702,7 +702,7 @@ Create this file after Batch 1 and progressively fill it through the workflow.
 
 ## 2. Data Sources
 
-- **Engine**: [Q5 — e.g., snowflake, postgres, redshift, databricks, duckdb]
+- **Engine**: [Q5 — postgres, snowflake, databricks, spark, trino, mssql, fabric, athena, or redshift]
 
 | Source                                                                | Description   | Owner            | Key Columns                                                                                    |
 | --------------------------------------------------------------------- | ------------- | ---------------- | ---------------------------------------------------------------------------------------------- |
@@ -851,8 +851,15 @@ consumption:
 kind: dq
 name: <model_name>_dq
 depends_on: schema.model_name
-rules: [rules you derived in Stage 3.5 Step 2.5]
+expectations:
+  - expectation: <expectation_name>
+    meta:
+      name: <check_name>
+      dimension: <one of the 8 DQ dimensions>
+      description: <why this check exists>
 ```
+
+Write new checks as `expectations:`, not `rules:`. Read the expectation name from `dpbs-docs/vulcan-docs/quality/data-quality.md`. For a windowed check, the expectation SQL uses `${start_ts}` and `${end_ts}`.
 
 ### SLOs
 
@@ -911,7 +918,7 @@ rules: [rules you derived in Stage 3.5 Step 2.5]
 - [ ] All [Assumption] tags reviewed with stakeholder
 - [ ] Open questions resolved or documented as out-of-scope
 - [ ] YAML contract parseable and complete
-- [ ] Quality rules reviewed and added to spec (Section 15) — format is kind: dq
+- [ ] Quality rules reviewed and added to spec (Section 15) — format is kind: dq with an expectations: list
 - [ ] AI context AND tags drafted and confirmed for every semantic object — model, dimensions, measures, segments, joins (Section 15.5) — no object left with zero tags
 - [ ] Semantic types (behavior) drafted and confirmed (Section 15.6) — or genuinely ambiguous ones moved to Open Questions
 - [ ] Ready for implementation → proceed to the build-data-product skill

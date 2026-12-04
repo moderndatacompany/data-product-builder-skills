@@ -132,7 +132,7 @@ Reads an existing `vulcan review` report (it never generates one — that's your
 ## Requirements
 
 - Python ≥ 3.9 — to run this installer
-- Python 3.10 or 3.11 — to run Vulcan itself (the bundled wheel requires `>=3.10, <3.12`).
+- Python 3.10 through 3.14.10 — to run Vulcan itself (the bundled wheel requires `>=3.10,<=3.14.10`). Spark local development needs Python 3.13.
   These can be different interpreters; the build skill creates a dedicated `.venv` for Vulcan.
 - Data Product MCP connected in Cursor (for the design skill)
 - Vulcan CLI (`pip install vulcan-data-tool`) for the build skill
