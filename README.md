@@ -254,14 +254,17 @@ npx dataproduct-builder-skills@latest
 
 ### 6. One release command
 
-Once a month, set the same version in `package.json` and `python/pyproject.toml`, commit, then run:
+Once a month, with a clean `main` and `NPM_TOKEN` plus `PYPI_TOKEN` in `.env`:
 
 ```bash
-make release-check   # publishes nothing
-make release         # npm, PyPI, and the GitHub release
+make release-check          # next patch, publishes nothing
+make release                # 2.1.3 becomes 2.1.4, then npm, PyPI, and GitHub
+
+make release-check 2.1.4
+make release 2.1.4          # set this version instead of the next patch
 ```
 
-`make release` reads `NPM_TOKEN` and `PYPI_TOKEN` from `.env`. It does not bump the version. If that version is already on npm or PyPI and `HEAD` is not its tag, bump both version files together first.
+The command writes that version into both `package.json` and `python/pyproject.toml`. It does not print the tokens.
 
 ---
 

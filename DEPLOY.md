@@ -14,18 +14,14 @@ git add -A
 git commit -m "..."
 ```
 
-## 1. Set the same version in both packages
+## 1. Publish npm, PyPI, and the GitHub release
 
-Put one version in `package.json` and `python/pyproject.toml`. Do not tag that commit yourself. `make release` creates `vX.Y.Z`.
-
-## 2. Publish npm, PyPI, and the GitHub release
-
-`package.json` and `python/pyproject.toml` must be the same version.
-`.env` must contain `NPM_TOKEN` and `PYPI_TOKEN`.
+`.env` must contain `NPM_TOKEN` and `PYPI_TOKEN`. The command writes the same version into `package.json` and `python/pyproject.toml`, commits it, publishes both packages, and creates the GitHub release.
 
 ```bash
-make release-check
-make release
-```
+make release-check          # next patch, publishes nothing
+make release                # 2.1.3 becomes 2.1.4
 
-`make release` publishes that shared version to npm and PyPI, tags `vX.Y.Z` on `HEAD` when the tag is missing, and creates the GitHub release. It does not print the tokens and it does not bump the version.
+make release-check 2.1.4
+make release 2.1.4          # this exact version
+```
