@@ -171,7 +171,13 @@ Inspect `.claude/skills/`, `.cursor/skills/`, and `dpbs-docs/` in a scratch proj
 
 ## Publishing a new version (maintainers)
 
-Follow these steps every time you want to ship an update to PyPI.
+Ship npm, PyPI, and the GitHub release together from the repo root. `python/pyproject.toml` must use the same version as `package.json`, and `.env` must contain `NPM_TOKEN` and `PYPI_TOKEN`.
+
+```bash
+make release
+```
+
+The steps below build the Python package on its own. Use them only when you are not cutting the monthly release.
 
 ### 1. Make your changes
 

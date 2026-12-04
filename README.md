@@ -252,14 +252,16 @@ npm view dataproduct-builder-skills version
 npx dataproduct-builder-skills@latest
 ```
 
-### 6. GitHub release
+### 6. One release command
 
-Cut one release a month, after the version in `package.json` and `python/pyproject.toml` already match, that commit is tagged `vX.Y.Z` on `origin/main`, and npm plus PyPI already show that version. This does not bump a version or publish a package.
+Once a month, set the same version in `package.json` and `python/pyproject.toml`, commit, then run:
 
 ```bash
-make release-check   # shows which check fails, creates nothing
-make release         # creates the GitHub release for that tag
+make release-check   # publishes nothing
+make release         # npm, PyPI, and the GitHub release
 ```
+
+`make release` reads `NPM_TOKEN` and `PYPI_TOKEN` from `.env`. It does not bump the version. If that version is already on npm or PyPI and `HEAD` is not its tag, bump both version files together first.
 
 ---
 

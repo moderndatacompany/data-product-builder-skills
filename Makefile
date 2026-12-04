@@ -1,10 +1,10 @@
 .PHONY: release release-check
 
-# Verify the monthly release is ready. Does not create anything.
+# Show whether one make release can publish npm, PyPI, and GitHub.
 release-check:
 	bash scripts/github-release.sh --check
 
-# Create the GitHub release for the version already tagged on main.
-# Run once a month, after npm and PyPI publishes are already done.
-release: release-check
+# Publish the shared version to npm and PyPI, then create the GitHub release.
+# Tokens come from .env: NPM_TOKEN and PYPI_TOKEN.
+release:
 	bash scripts/github-release.sh

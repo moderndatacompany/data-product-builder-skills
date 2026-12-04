@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Create the GitHub release for the version already in package.json.
-# Does not bump versions, commit, or publish to npm or PyPI.
-# Run this once a month, after those steps are already done.
+# One monthly release.
+# package.json and python/pyproject.toml must already share one version.
+# Reads NPM_TOKEN and PYPI_TOKEN from .env, publishes both packages,
+# tags v<version> on HEAD, and creates the GitHub release.
+# Does not bump the version and does not print tokens.
 
 set -euo pipefail
 
@@ -26,14 +28,25 @@ ok() {
 }
 
 if [[ -n "$(git status --porcelain)" ]]; then
-  die "working tree is not clean. Commit the versioned docs, wheel, and skills before releasing."
+  die "working tree is not clean. Commit docs, the wheel, and skills first."
 fi
+[[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || die "releases are cut from main"
+
+if [[ ! -f .env ]]; then
+  die ".env is missing. It must define NPM_TOKEN and PYPI_TOKEN."
+fi
+set -a
+# shellcheck disable=SC1091
+source .env
+set +a
+[[ -n "${NPM_TOKEN:-}" ]] || die "NPM_TOKEN is empty in .env"
+[[ -n "${PYPI_TOKEN:-}" ]] || die "PYPI_TOKEN is empty in .env"
+ok "NPM_TOKEN and PYPI_TOKEN are set"
 
 NPM_VERSION="$(node -p "require('./package.json').version")"
 PY_VERSION="$(awk -F'"' '/^version = / { print $2; exit }' python/pyproject.toml)"
-[[ -n "${NPM_VERSION}" && -n "${PY_VERSION}" ]] || die "could not read package.json or python/pyproject.toml version"
-[[ "${NPM_VERSION}" == "${PY_VERSION}" ]] || die "package.json is ${NPM_VERSION} but python/pyproject.toml is ${PY_VERSION}"
-ok "npm and PyPI package versions are both ${NPM_VERSION}"
+[[ -n "${NPM_VERSION}" && "${NPM_VERSION}" == "${PY_VERSION}" ]] || die "package.json is ${NPM_VERSION:-missing} but python/pyproject.toml is ${PY_VERSION:-missing}. Set both to the same version."
+ok "package.json and python/pyproject.toml are both ${NPM_VERSION}"
 
 shopt -s nullglob
 WHEELS=(dpbs-docs/vulcan-*.whl)
@@ -47,41 +60,93 @@ ok "bundled wheel ${WHEEL} matches ldk.md"
 
 TAG="v${NPM_VERSION}"
 EXACT="$(git describe --exact-match --tags HEAD 2>/dev/null || true)"
-[[ "${EXACT}" == "${TAG}" ]] || die "HEAD is not ${TAG}. Exact tag on HEAD: ${EXACT:-none}. Bump and tag first, then come back."
-[[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]] || die "releases are cut from main"
+if [[ -n "${EXACT}" && "${EXACT}" != "${TAG}" ]]; then
+  die "HEAD is already tagged ${EXACT}, not ${TAG}."
+fi
+if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+  TAG_COMMIT="$(git rev-parse "${TAG}^{}")"
+  HEAD_COMMIT="$(git rev-parse HEAD)"
+  [[ "${TAG_COMMIT}" == "${HEAD_COMMIT}" ]] || die "${TAG} already points at another commit. Bump package.json and python/pyproject.toml to the same new version, commit, then run make release."
+fi
+
+npm_has_version() {
+  npm view "dataproduct-builder-skills@${NPM_VERSION}" version >/dev/null 2>&1
+}
+
+pypi_has_version() {
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/dataproduct-builder-skills/${NPM_VERSION}/json")"
+  [[ "${code}" == "200" ]]
+}
+
+github_has_release() {
+  gh release view "${TAG}" >/dev/null 2>&1
+}
+
+if npm_has_version && pypi_has_version && github_has_release && [[ "${EXACT}" == "${TAG}" ]]; then
+  die "${TAG} is already on npm, PyPI, and GitHub."
+fi
+if npm_has_version && [[ "${EXACT}" != "${TAG}" ]]; then
+  die "npm already has ${NPM_VERSION}, and HEAD is not ${TAG}. Bump package.json and python/pyproject.toml together, commit, then run make release."
+fi
+if pypi_has_version && [[ "${EXACT}" != "${TAG}" ]]; then
+  die "PyPI already has ${NPM_VERSION}, and HEAD is not ${TAG}. Bump package.json and python/pyproject.toml together, commit, then run make release."
+fi
+
+if [[ "${MODE}" == "check" ]]; then
+  if npm_has_version; then ok "npm ${NPM_VERSION} already published"; else ok "will publish npm ${NPM_VERSION}"; fi
+  if pypi_has_version; then ok "PyPI ${NPM_VERSION} already published"; else ok "will publish PyPI ${NPM_VERSION}"; fi
+  if github_has_release; then ok "GitHub release ${TAG} already exists"; else ok "will create GitHub release ${TAG}"; fi
+  printf 'ready: make release\n'
+  exit 0
+fi
 
 git fetch origin main --tags
 if ! git merge-base --is-ancestor HEAD origin/main; then
-  die "HEAD is not on origin/main. Push it first: git push origin main"
+  printf 'pushing main\n'
+  git push origin HEAD:main
 fi
-LOCAL_TAG="$(git rev-parse "${TAG}")"
-REMOTE_TAG="$(git ls-remote --tags origin "refs/tags/${TAG}" | awk 'NR==1 { print $1 }')"
-if [[ -z "${REMOTE_TAG}" ]]; then
-  printf 'pushing tag %s\n' "${TAG}"
-  git push origin "${TAG}"
-elif [[ "${REMOTE_TAG}" != "${LOCAL_TAG}" ]]; then
-  die "origin tag ${TAG} is ${REMOTE_TAG}, local tag is ${LOCAL_TAG}"
+
+restore_examples() {
+  npm run sync:vulcan:apply
+}
+
+if npm_has_version; then
+  ok "npm ${NPM_VERSION} already published"
+else
+  printf 'publishing npm %s\n' "${NPM_VERSION}"
+  set +e
+  npm publish --access public --//registry.npmjs.org/:_authToken="${NPM_TOKEN}"
+  publish_status=$?
+  set -e
+  restore_examples
+  [[ "${publish_status}" -eq 0 ]] || die "npm publish failed"
+  ok "published npm ${NPM_VERSION}"
 fi
+
+if pypi_has_version; then
+  ok "PyPI ${NPM_VERSION} already published"
+else
+  printf 'building and publishing PyPI %s\n' "${NPM_VERSION}"
+  rm -rf python/dist python/build
+  python3 python/scripts/vendor_data.py
+  (
+    cd python
+    uv build
+    uv publish --token "${PYPI_TOKEN}"
+  )
+  ok "published PyPI ${NPM_VERSION}"
+fi
+
+if [[ "${EXACT}" != "${TAG}" ]]; then
+  git tag -a "${TAG}" -m "${TAG}"
+  ok "tagged ${TAG}"
+fi
+git push origin "${TAG}"
 ok "tag ${TAG} is on origin"
 
-NPM_PUBLISHED="$(npm view dataproduct-builder-skills version)"
-[[ "${NPM_PUBLISHED}" == "${NPM_VERSION}" ]] || die "npm has ${NPM_PUBLISHED}, this repo is ${NPM_VERSION}. Publish npm first."
-ok "npm registry is ${NPM_PUBLISHED}"
-
-PYPI_PUBLISHED="$(
-  curl -fsSL https://pypi.org/pypi/dataproduct-builder-skills/json \
-    | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'
-)"
-[[ "${PYPI_PUBLISHED}" == "${NPM_VERSION}" ]] || die "PyPI has ${PYPI_PUBLISHED}, this repo is ${NPM_VERSION}. Publish the Python package first."
-ok "PyPI is ${PYPI_PUBLISHED}"
-
-if gh release view "${TAG}" >/dev/null 2>&1; then
-  die "GitHub release ${TAG} already exists"
-fi
-ok "GitHub release ${TAG} does not exist yet"
-
-if [[ "${MODE}" == "check" ]]; then
-  printf 'ready: make release will create GitHub release %s\n' "${TAG}"
+if github_has_release; then
+  ok "GitHub release ${TAG} already exists"
   exit 0
 fi
 
@@ -107,6 +172,7 @@ trap 'rm -f "${NOTES}"' EXIT
 } > "${NOTES}"
 
 gh release create "${TAG}" \
+  --repo "moderndatacompany/data-product-builder-skills" \
   --title "${TAG}" \
   --notes-file "${NOTES}" \
   --verify-tag

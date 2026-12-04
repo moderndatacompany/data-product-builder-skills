@@ -6,9 +6,7 @@ GitHub tag.
 
 ## 0. Working tree must be clean first
 
-`npm version` refuses to run if `git status` shows anything at all — staged or
-not. Commit any pending changes (submodule bumps, doc syncs, etc.) as a normal
-commit before starting:
+Commit docs, the wheel, and skills before setting the version:
 
 ```bash
 git status
@@ -16,54 +14,18 @@ git add -A
 git commit -m "..."
 ```
 
-## 1. Bump npm version
+## 1. Set the same version in both packages
+
+Put one version in `package.json` and `python/pyproject.toml`. Do not tag that commit yourself. `make release` creates `vX.Y.Z`.
+
+## 2. Publish npm, PyPI, and the GitHub release
+
+`package.json` and `python/pyproject.toml` must be the same version.
+`.env` must contain `NPM_TOKEN` and `PYPI_TOKEN`.
 
 ```bash
-npm version major   # or: minor | patch
+make release-check
+make release
 ```
 
-This updates `package.json`, commits it, and creates the git tag
-(e.g. `v2.0.0`) — but only if the tree was clean per step 0.
-
-## 2. Push the commit + tag to GitHub
-
-```bash
-git push origin main --follow-tags
-```
-
-## 3. Publish to npm
-
-```bash
-npm publish --access public
-```
-
-> First time only: `npm login`.
-
-## 4. Bump, build, and publish the Python package
-
-`python/pyproject.toml`'s `version` does **not** auto-sync with
-`package.json` — update it manually to match before building:
-
-```bash
-cd python
-# edit pyproject.toml: version = "2.0.0"
-python3 scripts/vendor_data.py
-uv build
-uv publish
-cd ..
-```
-
-> First time only: PyPI credentials via `uv publish --token <token>` or `~/.pypirc`.
-
-## 5. Verify
-
-```bash
-npm view dataproduct-builder-skills version
-pip index versions dataproduct-builder-skills
-```
-
-## One-liner (steps 1–3, npm only)
-
-```bash
-npm version major && git push origin main --follow-tags && npm publish --access public
-```
+`make release` publishes that shared version to npm and PyPI, tags `vX.Y.Z` on `HEAD` when the tag is missing, and creates the GitHub release. It does not print the tokens and it does not bump the version.
