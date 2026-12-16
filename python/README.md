@@ -2,7 +2,7 @@
 
 Agent skills for designing and building [Vulcan/DataOS](https://v2.dataos.info/) data products — the Python port of the `dataproduct-builder-skills` npm scaffolder. Run it via `uvx`/`pipx` instead of `npx`.
 
-Scaffolds agent skills for **Cursor**, **Claude Code**, **Codex**, or **VS Code (Copilot)** — plus the full Vulcan reference docs — into any project.
+Scaffolds agent skills for **Cursor/Grok Build**, **Claude Code**, **Codex**, or **VS Code (Copilot)** — plus the full Vulcan reference docs — into any project.
 
 ## Usage
 
@@ -31,7 +31,7 @@ dataproduct-builder-skills — scaffolding skills + docs
 
 Which IDE(s) are you using? (comma-separated for multiple, e.g. 1,2)
 
-  1  Cursor
+  1  Cursor/Grok Build
   2  Claude Code
   3  Codex
   4  VS Code (Copilot)
@@ -45,7 +45,7 @@ Engine selection is **not** interactive — it's `all` by default, or whichever 
 ## What gets installed
 
 ```
-.cursor/skills/              ← Cursor (created if you chose Cursor or All)
+.cursor/skills/              ← Cursor/Grok Build (created if you chose Cursor/Grok Build or All)
   design-data-product/
     SKILL.md
   build-data-product/
@@ -113,7 +113,7 @@ Guides you from a vague idea to a validated `data-product-plan.md` spec through:
 
 **Trigger**: ask the agent to *"design a data product"*, *"start a Vulcan design session"*, or *"help me with data-product-plan.md"*.
 
-> **Requires**: Data Product MCP (`dataproduct-mcp/api/v1`) connected in Cursor Settings → MCP.
+> **Requires**: Data Product MCP (`dataproduct-mcp/api/v1`) connected in Cursor/Grok Build Settings → MCP.
 
 ### `build-data-product`
 
@@ -132,9 +132,9 @@ Reads an existing `vulcan review` report (it never generates one — that's your
 ## Requirements
 
 - Python ≥ 3.9 — to run this installer
-- Python 3.10 through 3.14.10 — to run Vulcan itself (the bundled wheel requires `>=3.10,<=3.14.10`). Spark local development needs Python 3.13.
+- Python 3.10 through 3.14 — to run Vulcan itself (the bundled wheel requires `>=3.10,<3.15`). Spark local development needs Python 3.13.
   These can be different interpreters; the build skill creates a dedicated `.venv` for Vulcan.
-- Data Product MCP connected in Cursor (for the design skill)
+- Data Product MCP connected in Cursor/Grok Build (for the design skill)
 - Vulcan CLI (`pip install vulcan-data-tool`) for the build skill
 
 ## Re-running

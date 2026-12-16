@@ -81,7 +81,7 @@ Verify the Data Product MCP server is reachable. Call `search(index="data_produc
 > "To design a data product I need access to the Data Product MCP (`dataproduct-mcp/api/v1`), but I can't reach it right now.
 >
 > **To fix this:**
-> 1. Open **Cursor Settings → MCP** and confirm a server named `dataproduct-mcp` (or similar) is listed and enabled.
+> 1. Open **Cursor/Grok Build Settings → MCP** and confirm a server named `dataproduct-mcp` (or similar) is listed and enabled.
 > 2. If it is not listed, add it — your workspace admin should have the connection URL and credentials.
 > 3. Once the server shows a green status, restart this session and try again.
 >
@@ -100,7 +100,7 @@ If Check 1 passed but `search` later returns `tool not found` or a similar "unkn
 > "The `search` tool is no longer available in this session. This tool is required for table discovery and data product lookup.
 >
 > **To fix this:**
-> 1. Confirm the Data Product MCP server is still connected in **Cursor Settings → MCP**.
+> 1. Confirm the Data Product MCP server is still connected in **Cursor/Grok Build Settings → MCP**.
 > 2. Refresh or restart the session, then re-run the skill.
 >
 > I'll pause here until `search` is available."
@@ -355,7 +355,7 @@ _Persona: business user or analyst — these questions are simple enough for bot
 
 | #   | Question                                                                                                                                                                                 | Fills Section                                     |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 7   | Where will this data product be consumed? (e.g., AI agents or agentic applications — e.g. Claude, Cursor, or a custom MCP client; BI dashboard, API, ad-hoc queries, embedded in an app) | 10. Consumption & Freshness — Consumption Pattern |
+| 7   | Where will this data product be consumed? (e.g., AI agents or agentic applications — e.g. Claude, Cursor/Grok Build, or a custom MCP client; BI dashboard, API, ad-hoc queries, embedded in an app) | 10. Consumption & Freshness — Consumption Pattern |
 | 8   | How often does the data need to be refreshed? (e.g., real-time, hourly, daily, weekly)                                                                                                   | 10. Consumption & Freshness — Freshness           |
 | 9   | Do you need historical data loaded from the start, and if so, how far back?                                                                                                              | 10. Consumption & Freshness — Backfill            |
 

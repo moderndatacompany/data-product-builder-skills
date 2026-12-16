@@ -161,7 +161,7 @@ async function createPrompt() {
 }
 
 const IDE_OPTIONS = [
-  { label: 'Cursor',            folder: '.cursor' },
+  { label: 'Cursor/Grok Build',  folder: '.cursor' },
   { label: 'Claude Code',       folder: '.claude'  },
   { label: 'Codex',             folder: '.codex'   },
   { label: 'VS Code (Copilot)', folder: '.github'  },

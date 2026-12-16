@@ -1,8 +1,8 @@
 # dataproduct-builder-skills
 
-Cursor agent skills for designing and building [Vulcan/DataOS](https://v2.dataos.info/) data products.
+Cursor/Grok Build agent skills for designing and building [Vulcan/DataOS](https://v2.dataos.info/) data products.
 
-Run a single command to scaffold agent skills for **Cursor**, **Claude Code**, **Codex**, or **VS Code (Copilot)** — plus the full Vulcan reference docs — into any project.
+Run a single command to scaffold agent skills for **Cursor/Grok Build**, **Claude Code**, **Codex**, or **VS Code (Copilot)** — plus the full Vulcan reference docs — into any project.
 
 ## Usage
 
@@ -25,7 +25,7 @@ dataproduct-builder-skills — scaffolding skills + docs
 
 Which IDE(s) are you using? (comma-separated for multiple, e.g. 1,2)
 
-  1  Cursor
+  1  Cursor/Grok Build
   2  Claude Code
   3  Codex
   4  VS Code (Copilot)
@@ -41,7 +41,7 @@ Engine selection is **not** interactive — it's `all` by default, or whichever 
 ## What gets installed
 
 ```
-.cursor/skills/              ← Cursor (created if you chose Cursor or All)
+.cursor/skills/              ← Cursor/Grok Build (created if you chose Cursor/Grok Build or All)
   design-data-product/
     SKILL.md
   build-data-product/
@@ -113,7 +113,7 @@ Guides you from a vague idea to a validated `data-product-plan.md` spec through:
 
 **Trigger**: ask the agent to *"design a data product"*, *"start a Vulcan design session"*, or *"help me with data-product-plan.md"*.
 
-> **Requires**: Data Product MCP (`dataproduct-mcp/api/v1`) connected in Cursor Settings → MCP.
+> **Requires**: Data Product MCP (`dataproduct-mcp/api/v1`) connected in Cursor/Grok Build Settings → MCP.
 
 
 
@@ -136,9 +136,9 @@ Reads an existing `vulcan review` report (it never generates one — that's your
 ## Requirements
 
 - Node.js ≥ 16 — to run this installer
-- Python 3.10 through 3.14.10 — to run Vulcan itself (the bundled wheel requires `>=3.10,<=3.14.10`). Spark local development needs Python 3.13.
+- Python 3.10 through 3.14 — to run Vulcan itself (the bundled wheel requires `>=3.10,<3.15`). Spark local development needs Python 3.13.
   The build skill creates a dedicated `.venv` for Vulcan using one of these.
-- Data Product MCP connected in Cursor (for the design skill)
+- Data Product MCP connected in Cursor/Grok Build (for the design skill)
 - Vulcan CLI (`pip install vulcan-data-tool`) for the build skill
 
 
@@ -158,7 +158,7 @@ npm run sync:vulcan:apply    # applies it
 
 This updates/force-restores both submodules to their currently pinned commits, and restricts `dpbs-docs/dataos`'s working tree to `documentation/references/resources/vulcan` plus `documentation/references/engine-guide` via sparse-checkout. The installer flattens the Vulcan reference into `dpbs-docs/vulcan-docs/` and places the official guide at `dpbs-docs/vulcan-docs/engine-guide/`. It does **not** filter `dpbs-docs/vulcan-examples` — that submodule is left with its full raw content after this script runs; engine/file filtering happens only at install time (`bin/create.js`) and at packaging time (see below). Run this whenever you want the full submodule content back for local browsing after packaging has pruned it, or after pulling `main` and seeing the submodules show up as "modified (new commits)" — a teammate updated the pinned commit and you just need to check it out locally.
 
-**Engine coverage differs between the two submodules.** The official engine guide (`dpbs-docs/dataos`) documents nine engines — Snowflake, Databricks, Spark, Postgres, Trino, SQL Server (`mssql`), Microsoft Fabric (`fabric`), Athena, and Redshift — and `dpbs-docs/vulcan-examples` ships examples for the same nine. For any engine added to the examples before it has a guide page, the skills fall back to those examples plus the general Vulcan docs. Also note the guide's folders are named differently from the engine names (`spark-1/`, `trino-1/`, `sql-server/`, `microsoft-fabric/`) — always follow the links in `engine-guide/README.md` rather than guessing paths.
+**Engine coverage differs between the two submodules.** The official engine guide (`dpbs-docs/dataos`) documents nine engines — Snowflake, Databricks, Spark, Postgres, Trino, SQL Server (`mssql`), Microsoft Fabric (`fabric`), Athena, and Redshift — and `dpbs-docs/vulcan-examples` ships examples for the same nine. For any engine added to the examples before it has a guide page, the skills fall back to those examples plus the general Vulcan docs. Also note two guide folders are named differently from the engine names (`sql-server/` for `mssql`, `microsoft-fabric/` for `fabric`). Spark and Trino now use `spark/` and `trino/`. Always follow the links in `engine-guide/README.md` rather than guessing paths.
 
 To pull the *latest* upstream commit for both submodules (not just re-apply the currently pinned one):
 

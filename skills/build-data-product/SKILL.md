@@ -91,9 +91,9 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
       - If not found in the spec, ask the user: "Which engine are you using? (postgres / snowflake / databricks / spark / trino / mssql / fabric / athena / redshift)"
       - Store it as `ENGINE`. Do not offer `bigquery` or `duckdb` — they are not in the bundled engine guide.
    4. Create the `.venv` with an interpreter inside the supported range. `python -m venv .venv` does not change the interpreter of a venv that already exists, so check before creating.
-      - Vulcan requires Python **3.10.0 through 3.14.10** (`>=3.10,<=3.14.10`). That includes 3.10, 3.11, 3.12, 3.13, and 3.14.0–3.14.10. Python 3.9 and earlier, and anything later than 3.14.10, are not supported. DataOS runs deployed products on Python 3.14.
+      - Vulcan requires Python **3.10 through 3.14** (`>=3.10,<3.15`). That includes 3.10, 3.11, 3.12, 3.13, and every 3.14 release. Python 3.9 and earlier, and Python 3.15 and later, are not supported. DataOS runs deployed products on Python 3.14.
       - **Spark is the exception.** Local Spark needs Python **3.13** in this venv, the same minor version as the Spark workers. Any other version fails with `PYTHON_VERSION_MISMATCH`. A 3.10, 3.11, 3.12, or 3.14 venv is valid for every other engine and invalid for Spark.
-      - If `.venv/bin/python` already exists, read its version and reuse it only when it qualifies. Spark qualifies only on 3.13.x. Every other engine qualifies on 3.10.0 through 3.14.10:
+      - If `.venv/bin/python` already exists, read its version and reuse it only when it qualifies. Spark qualifies only on 3.13.x. Every other engine qualifies on 3.10 through 3.14:
         ```bash
         .venv/bin/python -c 'import sys; print(sys.version_info[:3])'
         ```
@@ -103,14 +103,14 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
         ```bash
         PY=""
         for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
-          if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if (3, 10, 0) <= sys.version_info[:3] <= (3, 14, 10) else 1)'; then
+          if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if (3, 10, 0) <= sys.version_info[:3] < (3, 15, 0) else 1)'; then
             PY="$candidate"
             break
           fi
         done
         printf '%s\n' "$PY"
         ```
-        If `PY` is empty, tell the user: "Vulcan needs Python 3.10 through 3.14.10, and none was found. Please install one and try again." **STOP** until confirmed.
+        If `PY` is empty, tell the user: "Vulcan needs Python 3.10 through 3.14, and none was found. Please install one and try again." **STOP** until confirmed.
       - Only when you did not reuse an existing `.venv`, create it with that interpreter:
         ```bash
         "${PY}" -m venv .venv
@@ -119,11 +119,11 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
         ```bash
         ls .venv/bin/pip
         ```
-        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 through 3.14.10 is installed (Python 3.13 for Spark) and try again."
+        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 through 3.14 is installed (Python 3.13 for Spark) and try again."
    5. Install the wheel with the engine extra into the venv. Quote the path so the shell does not eat the brackets.
-      - Spark also installs the `postgres` extra and needs the legacy resolver (pip otherwise hits `ResolutionTooDeep`):
+      - Spark also installs the `postgres` extra:
         ```bash
-        .venv/bin/pip install --use-deprecated=legacy-resolver "${WHEEL}[spark,postgres]"
+        .venv/bin/pip install "${WHEEL}[spark,postgres]"
         ```
       - Every other engine:
         ```bash
@@ -342,8 +342,8 @@ Use the bundled official DataOS engine guide for engine-specific connection, dia
 | `postgres` | `dpbs-docs/vulcan-docs/engine-guide/postgres/` |
 | `snowflake` | `dpbs-docs/vulcan-docs/engine-guide/snowflake/` |
 | `databricks` | `dpbs-docs/vulcan-docs/engine-guide/databricks/` |
-| `spark` | `dpbs-docs/vulcan-docs/engine-guide/spark-1/` |
-| `trino` | `dpbs-docs/vulcan-docs/engine-guide/trino-1/` |
+| `spark` | `dpbs-docs/vulcan-docs/engine-guide/spark/` |
+| `trino` | `dpbs-docs/vulcan-docs/engine-guide/trino/` |
 | `mssql` | `dpbs-docs/vulcan-docs/engine-guide/sql-server/` |
 | `fabric` | `dpbs-docs/vulcan-docs/engine-guide/microsoft-fabric/` |
 | `athena` | `dpbs-docs/vulcan-docs/engine-guide/athena/` |

@@ -50,7 +50,7 @@ ALLOWED_ENGINES = [
 ]
 
 IDE_OPTIONS = [
-    ("Cursor", ".cursor"),
+    ("Cursor/Grok Build", ".cursor"),
     ("Claude Code", ".claude"),
     ("Codex", ".codex"),
     ("VS Code (Copilot)", ".github"),
