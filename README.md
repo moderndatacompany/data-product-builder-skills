@@ -136,7 +136,7 @@ Reads an existing `vulcan review` report (it never generates one — that's your
 ## Requirements
 
 - Node.js ≥ 16 — to run this installer
-- Python 3.10 through 3.14 — to run Vulcan itself (the bundled wheel requires `>=3.10,<3.15`). Spark local development needs Python 3.13.
+- Python 3.10 through 3.14 — to run Vulcan itself, including local Spark (the bundled wheel requires `>=3.10,<3.15`).
   The build skill creates a dedicated `.venv` for Vulcan using one of these.
 - Data Product MCP connected in Cursor/Grok Build (for the design skill)
 - Vulcan CLI (`pip install vulcan-data-tool`) for the build skill

@@ -86,20 +86,18 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
    2. Find the wheel file: look for `dpbs-docs/vulcan-*.whl` (glob — pick the first match). Use the path only. Do not open or unzip the `.whl`.
       - If **no match** → tell the user: "The Vulcan wheel is not found under `dpbs-docs/`. Please run `npx builder-skills` first to install it, then let me know." **STOP** until confirmed.
       - If **found** → let `WHEEL=$(ls dpbs-docs/vulcan-*.whl | head -1)` and proceed.
-   3. Determine the engine before creating the venv. Spark picks the interpreter, so this comes first.
+   3. Determine the engine before installing the wheel. The pip extra depends on it.
       - Check `data-product-plan.md` Section 2 for the engine (`postgres`, `snowflake`, `databricks`, `spark`, `trino`, `mssql`, `fabric`, `athena`, `redshift`).
       - If not found in the spec, ask the user: "Which engine are you using? (postgres / snowflake / databricks / spark / trino / mssql / fabric / athena / redshift)"
       - Store it as `ENGINE`. Do not offer `bigquery` or `duckdb` — they are not in the bundled engine guide.
    4. Create the `.venv` with an interpreter inside the supported range. `python -m venv .venv` does not change the interpreter of a venv that already exists, so check before creating.
-      - Vulcan requires Python **3.10 through 3.14** (`>=3.10,<3.15`). That includes 3.10, 3.11, 3.12, 3.13, and every 3.14 release. Python 3.9 and earlier, and Python 3.15 and later, are not supported. DataOS runs deployed products on Python 3.14.
-      - **Spark is the exception.** Local Spark needs Python **3.13** in this venv, the same minor version as the Spark workers. Any other version fails with `PYTHON_VERSION_MISMATCH`. A 3.10, 3.11, 3.12, or 3.14 venv is valid for every other engine and invalid for Spark.
-      - If `.venv/bin/python` already exists, read its version and reuse it only when it qualifies. Spark qualifies only on 3.13.x. Every other engine qualifies on 3.10 through 3.14:
+      - Vulcan requires Python **3.10 through 3.14** (`>=3.10,<3.15`) for every engine, Spark included. That includes 3.10, 3.11, 3.12, 3.13, and every 3.14 release. Python 3.9 and earlier, and Python 3.15 and later, are not supported. DataOS runs deployed products on Python 3.14.
+      - If `.venv/bin/python` already exists, read its version and reuse it only when it is 3.10 through 3.14:
         ```bash
         .venv/bin/python -c 'import sys; print(sys.version_info[:3])'
         ```
-        If that version does not qualify, stop and tell the user the version you just printed. Say that this engine cannot use it, that `python -m venv` will not switch an existing `.venv`, and that they should delete `.venv` and tell you when to recreate it. **STOP** until they confirm. Do not delete `.venv` yourself. If it does qualify, keep that `.venv` and skip creating another one.
-      - If no qualifying `.venv` exists, pick `PY`. For Spark, `PY` is `python3.13` only. If `python3.13` is missing or is not 3.13, stop and tell the user: "Spark local development needs Python 3.13. Install it and try again." **STOP** until confirmed.
-      - For every other engine, pick the first interpreter whose version is in range. Try `python3`, then `python3.14`, `python3.13`, `python3.12`, `python3.11`, `python3.10`:
+        If that version does not qualify, stop and tell the user the version you just printed. Say that `python -m venv` will not switch an existing `.venv`, and that they should delete `.venv` and tell you when to recreate it. **STOP** until they confirm. Do not delete `.venv` yourself. If it does qualify, keep that `.venv` and skip creating another one.
+      - If no qualifying `.venv` exists, pick the first interpreter whose version is in range. Try `python3`, then `python3.14`, `python3.13`, `python3.12`, `python3.11`, `python3.10`:
         ```bash
         PY=""
         for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
@@ -119,7 +117,7 @@ Always use the `vulcan` CLI directly. Before running any `vulcan` command, deter
         ```bash
         ls .venv/bin/pip
         ```
-        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 through 3.14 is installed (Python 3.13 for Spark) and try again."
+        If `ls` fails, stop and tell the user: "Could not create `.venv` — please ensure Python 3.10 through 3.14 is installed and try again."
    5. Install the wheel with the engine extra into the venv. Quote the path so the shell does not eat the brackets.
       - Spark also installs the `postgres` extra:
         ```bash
